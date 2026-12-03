@@ -1,7 +1,14 @@
 import type { Tent } from "@/types/tent";
 
-export const API_URL =
-  process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000/api";
+const configuredApiUrl = process.env.NEXT_PUBLIC_API_URL?.trim();
+
+if (process.env.NODE_ENV === "production" && !configuredApiUrl) {
+  throw new Error("NEXT_PUBLIC_API_URL wajib diatur untuk deployment production.");
+}
+
+export const API_URL = (
+  configuredApiUrl ?? "http://127.0.0.1:8000/api"
+).replace(/\/+$/, "");
 
 export const API_ORIGIN = new URL(API_URL).origin;
 

@@ -6,7 +6,7 @@ export function SiteFooter() {
     <footer id="kontak" className="border-t border-outline-variant/70 bg-surface-low">
       <div className="mx-auto grid max-w-7xl gap-8 px-6 py-10 md:grid-cols-[1.1fr_1fr_1fr]">
         <div>
-          <Link href="/" className="text-lg font-bold">Tendaku BWI</Link>
+          <Link href="/" className="font-display text-lg font-bold">Tendaku BWI</Link>
           <p className="mt-2 max-w-sm text-sm leading-6 text-foreground-muted">
             Sewa tenda dan perlengkapan camping untuk perjalanan Anda di Banyuwangi.
           </p>

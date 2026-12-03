@@ -131,7 +131,7 @@ export default function BookingPage() {
     <main className="min-h-screen bg-background text-foreground">
       <nav className="border-b border-outline-variant/70 bg-background/90 backdrop-blur-xl">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-5">
-          <Link href="/" className="inline-flex items-center gap-2 text-xl font-bold"><Image src="/stitch/logo.jpg" alt="" width={32} height={32} className="h-8 w-8 rounded-full object-contain" />Tendaku BWI</Link>
+          <Link href="/" className="font-display inline-flex items-center gap-2 text-xl font-bold"><Image src="/stitch/logo.jpg" alt="" width={32} height={32} className="h-8 w-8 rounded-full object-contain" />Tendaku BWI</Link>
           <span className="text-sm font-semibold text-secondary">Langkah {step} dari 3</span>
         </div>
       </nav>

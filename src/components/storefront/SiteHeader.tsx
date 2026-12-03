@@ -25,7 +25,7 @@ export function SiteHeader({ active }: SiteHeaderProps) {
             height={32}
             className="h-8 w-8 rounded-full object-contain"
           />
-          <span className="text-lg font-bold tracking-tight">Tendaku BWI</span>
+          <span className="font-display text-lg font-bold tracking-tight">Tendaku BWI</span>
         </Link>
 
         <nav className="hidden items-center gap-3 md:flex" aria-label="Navigasi utama">
@@ -58,9 +58,9 @@ export function SiteHeader({ active }: SiteHeaderProps) {
             Masuk
           </Link>
           <Link
-            href="/profile"
-            aria-label="Profil pelanggan"
-            className="grid h-9 w-9 place-items-center rounded-full bg-primary text-white transition-colors hover:bg-secondary"
+            href="/login"
+            aria-label="Masuk ke akun pelanggan"
+            className="grid h-9 w-9 place-items-center rounded-full bg-primary text-white transition-colors hover:bg-secondary sm:hidden"
           >
             <MaterialIcon name="person" className="text-[19px]" />
           </Link>

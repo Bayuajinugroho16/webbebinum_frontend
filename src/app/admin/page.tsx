@@ -3,6 +3,7 @@
 import { FormEvent, useState } from "react";
 import Image from "next/image";
 import { MaterialIcon } from "@/components/storefront/MaterialIcon";
+import { API_URL } from "@/lib/api";
 
 type Tent = {
   id: number;
@@ -24,8 +25,6 @@ type Booking = {
   user?: { name: string; email: string };
   tent?: { name: string };
 };
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000/api";
 
 export default function AdminPage() {
   const [email, setEmail] = useState("admin@camping.test");
@@ -111,7 +110,7 @@ export default function AdminPage() {
     return (
       <main className="min-h-screen bg-background px-6 py-20 text-foreground">
         <form onSubmit={login} className="mx-auto max-w-md rounded-2xl border border-outline-variant/50 bg-surface p-8 shadow-[var(--shadow-soft)]">
-          <p className="text-sm font-bold text-secondary">Tendaku BWI</p>
+          <p className="font-display text-sm font-bold text-secondary">Tendaku BWI</p>
           <h1 className="mt-2 text-3xl font-bold">Dashboard Admin</h1>
           {error && <p role="alert" className="mt-4 rounded-xl bg-error/5 px-4 py-3 text-sm text-error">{error}</p>}
           <label className="mt-6 block text-sm font-semibold">Email

@@ -16,7 +16,27 @@ bun dev
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Atur `NEXT_PUBLIC_API_URL` pada `.env.local` ke URL Laravel API, misalnya
+`http://127.0.0.1:8000/api` untuk pengembangan lokal. Variabel ini juga
+digunakan saat build; jangan gunakan URL localhost untuk deployment.
+
+## Deploy ke Netlify
+
+`netlify.toml` mengatur build Next.js beserta adapter Netlify. Hubungkan
+repository frontend ini ke Netlify, lalu isi environment variable berikut di
+pengaturan site sebelum deploy:
+
+```text
+NEXT_PUBLIC_API_URL=https://<domain-backend>/api
+```
+
+Laravel dan database MySQL harus di-host terpisah dari Netlify. Pastikan API
+backend dapat diakses melalui HTTPS dari browser dan izinkan origin domain
+frontend pada konfigurasi CORS backend. Setelah mengubah environment variable,
+jalankan deploy ulang karena nilainya dimasukkan saat build.
+
+Build production akan gagal dengan pesan yang jelas jika
+`NEXT_PUBLIC_API_URL` belum diatur, daripada diam-diam mengarah ke localhost.
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
@@ -28,9 +48,3 @@ To learn more about Next.js, take a look at the following resources:
 - [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
 
 You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.

@@ -43,14 +43,14 @@ export function TentCard({ tent, index = 0 }: TentCardProps) {
         <Link href={`/products/${tent.id}`} className="mt-1 block truncate text-base font-semibold hover:text-primary">
           {tent.name}
         </Link>
-        <div className="mt-4 flex items-center justify-between gap-2">
-          <p className="text-sm font-bold">
+        <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
+          <p className="min-w-0 flex-1 text-sm font-bold leading-5">
             {formatRupiah(Number(tent.price_per_day))}
             <span className="font-normal text-muted"> / hari</span>
           </p>
           <Link
             href={`/booking/${tent.id}`}
-            className="inline-flex items-center gap-1 rounded-full bg-surface-low px-4 py-2 text-xs font-bold text-secondary transition-colors hover:bg-primary hover:text-white"
+            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-surface-low px-4 py-2 text-xs font-bold text-secondary transition-colors hover:bg-primary hover:text-white"
           >
             Sewa
             <MaterialIcon name="arrow_forward" className="text-[15px]" />
