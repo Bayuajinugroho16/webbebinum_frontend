@@ -7,4 +7,5 @@ export type Tent = {
   stock_available: number;
   image_url: string | null;
   status: "available" | "booked";
+  location: string | null;
 };

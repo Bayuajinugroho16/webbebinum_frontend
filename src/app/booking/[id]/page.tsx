@@ -5,7 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useParams } from "next/navigation";
 import { API_URL, formatRupiah } from "@/lib/api";
-import { MaterialIcon } from "@/components/storefront/MaterialIcon";
+import { removeFromCart } from "@/lib/cart";
 
 type Tent = {
   id: number;
@@ -26,9 +26,8 @@ export default function BookingPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [token, setToken] = useState("");
-  const [proof, setProof] = useState<File | null>(null);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState(false);
+  const [paying, setPaying] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -79,50 +78,41 @@ export default function BookingPage() {
 
   async function submitBooking(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!proof || !token) {
-      setError("Upload bukti transfer dan autentikasi terlebih dahulu.");
+    if (!token) {
+      setError("Silakan masuk terlebih dahulu.");
       return;
     }
     setError("");
-
-    const form = new FormData();
-    form.set("tent_id", String(params.id));
-    form.set("start_date", startDate);
-    form.set("end_date", endDate);
-    form.set("payment_proof", proof);
-
-    const response = await fetch(`${API_URL}/bookings`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
-      body: form,
-    });
-    const data = await response.json();
-    if (!response.ok) {
-      setError(data.message ?? "Booking gagal dibuat.");
-      return;
+    setPaying(true);
+    try {
+      const response = await fetch(`${API_URL}/bookings`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: "application/json",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ tent_id: Number(params.id), start_date: startDate, end_date: endDate }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.message ?? "Checkout QRIS gagal dibuat.");
+      }
+      if (typeof data.payment_url !== "string" || !data.payment_url) {
+        throw new Error("Tautan pembayaran tidak tersedia. Periksa pesanan Anda.");
+      }
+      removeFromCart(Number(params.id));
+      window.location.assign(data.payment_url);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Checkout QRIS gagal dibuat.");
+      setPaying(false);
     }
-    setSuccess(true);
   }
 
   if (!tent) {
     return (
       <main className="grid min-h-screen place-items-center bg-background px-6 text-foreground">
         <p role={error ? "alert" : undefined} className={error ? "text-error" : "text-foreground-muted"}>{error || "Memuat..."}</p>
-      </main>
-    );
-  }
-
-  if (success) {
-    return (
-      <main className="min-h-screen bg-background px-6 py-20 text-foreground">
-        <div className="mx-auto max-w-lg rounded-2xl border border-outline-variant/45 bg-surface p-10 text-center shadow-[var(--shadow-soft)]">
-          <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-success-container text-success">
-            <MaterialIcon name="check_circle" filled className="text-4xl" />
-          </div>
-          <h1 className="mt-6 text-3xl font-bold">Booking diterima</h1>
-          <p className="mt-3 leading-7 text-foreground-muted">Pembayaran sedang menunggu verifikasi admin. Status pesanan akan diperbarui setelah bukti transfer dicek.</p>
-          <Link href="/" className="mt-7 inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 font-semibold text-white">Kembali ke katalog</Link>
-        </div>
       </main>
     );
   }
@@ -182,17 +172,14 @@ export default function BookingPage() {
           {step === 3 && (
             <form onSubmit={submitBooking}>
               <p className="text-sm font-bold text-secondary">Langkah 3</p>
-              <h1 className="mt-2 text-3xl font-bold">Upload bukti transfer</h1>
+              <h1 className="mt-2 text-3xl font-bold">Bayar dengan QRIS</h1>
               <div className="mt-6 rounded-2xl bg-surface-low p-5">
-                <p className="text-sm text-foreground-muted">Transfer ke rekening berikut</p>
-                <p className="mt-2 text-xl font-bold">BCA · 1234567890</p>
-                <p className="text-sm">a.n. Sewa Tenda BWI</p>
+                <p className="text-sm text-foreground-muted">Pembayaran aman diproses oleh Midtrans.</p>
+                <p className="mt-2 text-xl font-bold">QRIS</p>
+                <p className="text-sm">Kode QR akan ditampilkan setelah Anda melanjutkan ke checkout.</p>
               </div>
-              <label className="mt-5 block text-sm font-semibold">Foto bukti transfer
-                <input required type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setProof(event.target.files?.[0] ?? null)} className="mt-2 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2.5 text-sm" />
-              </label>
               {error && <p role="alert" className="mt-4 rounded-xl bg-error/5 p-3 text-sm text-error">{error}</p>}
-              <button className="mt-6 rounded-full bg-primary px-6 py-3 font-semibold text-white transition-colors hover:bg-secondary">Kirim booking</button>
+              <button disabled={paying} className="mt-6 rounded-full bg-primary px-6 py-3 font-semibold text-white transition-colors hover:bg-secondary disabled:cursor-wait disabled:opacity-70">{paying ? "Menyiapkan checkout..." : "Buat pesanan dan bayar QRIS"}</button>
             </form>
           )}
         </section>

@@ -1,12 +1,24 @@
+"use client";
+
 import Link from "next/link";
 import Image from "next/image";
+import { useEffect, useState } from "react";
 import { MaterialIcon } from "./MaterialIcon";
+import { getCart } from "@/lib/cart";
 
 type SiteHeaderProps = {
   active?: "catalog";
 };
 
 export function SiteHeader({ active }: SiteHeaderProps) {
+  const [cartCount, setCartCount] = useState(0);
+  useEffect(() => {
+    const refresh = () => setCartCount(getCart().length);
+    refresh();
+    window.addEventListener("tendabwi-cart-updated", refresh);
+    return () => window.removeEventListener("tendabwi-cart-updated", refresh);
+  }, []);
+
   const navClass = (isActive: boolean) =>
     `rounded-full px-3 py-1 text-sm font-semibold transition-colors ${
       isActive
@@ -47,9 +59,14 @@ export function SiteHeader({ active }: SiteHeaderProps) {
           <Link
             href="/cart"
             aria-label="Keranjang belanja"
-            className="grid h-10 w-10 place-items-center rounded-full text-foreground-muted transition-colors hover:bg-surface-container"
+            className="relative grid h-10 w-10 place-items-center rounded-full text-foreground-muted transition-colors hover:bg-surface-container"
           >
             <MaterialIcon name="shopping_cart" className="text-[22px]" />
+            {cartCount > 0 && (
+              <span className="absolute right-0 top-0 grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[10px] font-bold text-white">
+                {cartCount}
+              </span>
+            )}
           </Link>
           <Link
             href="/login"

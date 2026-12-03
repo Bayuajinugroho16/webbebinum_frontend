@@ -10,6 +10,7 @@ import { MaterialIcon } from "@/components/storefront/MaterialIcon";
 import { SiteFooter } from "@/components/storefront/SiteFooter";
 import { SiteHeader } from "@/components/storefront/SiteHeader";
 import { TentCard } from "@/components/storefront/TentCard";
+import { addToCart } from "@/lib/cart";
 
 const detailPhotos = [
   "/stitch/detail-tent-main.jpg",
@@ -64,6 +65,17 @@ export default function ProductPage() {
     event.preventDefault();
     if (!tent || !startDate || !endDate || duration < 1) return;
     router.push(`/booking/${tent.id}?start_date=${encodeURIComponent(startDate)}&end_date=${encodeURIComponent(endDate)}`);
+  }
+
+  function addSelectedToCart() {
+    if (!tent || !startDate || !endDate || duration < 1) return;
+    addToCart({
+      tentId: tent.id,
+      name: tent.name,
+      pricePerDay: Number(tent.price_per_day),
+      startDate,
+      endDate,
+    });
   }
 
   if (loading) {
@@ -248,6 +260,15 @@ export default function ProductPage() {
               >
                 <MaterialIcon name="calendar_month" className="text-[18px]" />
                 Booking sekarang
+              </button>
+              <button
+                type="button"
+                disabled={!available || duration < 1}
+                onClick={addSelectedToCart}
+                className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-full border border-outline-variant bg-surface px-5 py-3 text-sm font-bold text-secondary transition-colors hover:bg-surface-low disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <MaterialIcon name="shopping_cart" className="text-[18px]" />
+                Tambah ke keranjang
               </button>
               <p className="mt-3 text-center text-xs text-muted">Pembayaran transfer bank diverifikasi manual oleh admin.</p>
             </form>

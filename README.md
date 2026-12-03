@@ -20,18 +20,17 @@ Atur `NEXT_PUBLIC_API_URL` pada `.env.local` ke URL Laravel API, misalnya
 `http://127.0.0.1:8000/api` untuk pengembangan lokal. Variabel ini juga
 digunakan saat build; jangan gunakan URL localhost untuk deployment.
 
-## Deploy ke Netlify
+## Deploy ke Vercel
 
-`netlify.toml` mengatur build Next.js beserta adapter Netlify. Hubungkan
-repository frontend ini ke Netlify, lalu isi environment variable berikut di
-pengaturan site sebelum deploy:
+Hubungkan repository frontend ke Vercel dan biarkan **Root Directory** di root
+repository (`/`). Isi environment variable berikut sebelum deploy:
 
 ```text
-NEXT_PUBLIC_API_URL=https://<domain-backend>/api
+NEXT_PUBLIC_API_URL=https://<domain-backend-railway>/api
 ```
 
-Laravel dan database MySQL harus di-host terpisah dari Netlify. Pastikan API
-backend dapat diakses melalui HTTPS dari browser dan izinkan origin domain
+Laravel API berjalan di Railway dan PostgreSQL berada di Neon. Pastikan API
+backend Railway dapat diakses melalui HTTPS dari browser dan izinkan origin
 frontend pada konfigurasi CORS backend. Setelah mengubah environment variable,
 jalankan deploy ulang karena nilainya dimasukkan saat build.
 

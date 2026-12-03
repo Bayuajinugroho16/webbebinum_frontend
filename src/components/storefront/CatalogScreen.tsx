@@ -33,15 +33,23 @@ export function CatalogScreen() {
     let active = true;
     async function loadCatalog() {
       try {
-        const response = await fetch(`${API_URL}/tents`, { cache: "no-store" });
+        const params = new URLSearchParams(window.location.search);
+        const apiParams = new URLSearchParams();
+        const start = params.get("start_date");
+        const end = params.get("end_date");
+        const destinationParam = params.get("destination");
+        if (start) apiParams.set("start_date", start);
+        if (end) apiParams.set("end_date", end);
+        if (destinationParam) apiParams.set("location", destinationParam);
+        const response = await fetch(`${API_URL}/tents${apiParams.size ? `?${apiParams}` : ""}`, { cache: "no-store" });
         if (!response.ok) throw new Error("Katalog tidak dapat dimuat.");
         const data: Tent[] = await response.json();
         if (!active) return;
-        const params = new URLSearchParams(window.location.search);
+        const urlParams = new URLSearchParams(window.location.search);
         setTents(data);
-        setStartDate(params.get("start_date") ?? "");
-        setEndDate(params.get("end_date") ?? "");
-        setDestination(params.get("destination") ?? "");
+        setStartDate(urlParams.get("start_date") ?? "");
+        setEndDate(urlParams.get("end_date") ?? "");
+        setDestination(urlParams.get("destination") ?? "");
       } catch (cause) {
         if (active) setError(cause instanceof Error ? cause.message : "Katalog tidak dapat dimuat.");
       } finally {
@@ -56,7 +64,11 @@ export function CatalogScreen() {
     setLoading(true);
     setError("");
     try {
-      const response = await fetch(`${API_URL}/tents`, { cache: "no-store" });
+      const apiParams = new URLSearchParams();
+      if (startDate) apiParams.set("start_date", startDate);
+      if (endDate) apiParams.set("end_date", endDate);
+      if (destination) apiParams.set("location", destination);
+      const response = await fetch(`${API_URL}/tents${apiParams.size ? `?${apiParams}` : ""}`, { cache: "no-store" });
       if (!response.ok) throw new Error("Katalog tidak dapat dimuat.");
       setTents(await response.json());
     } catch (cause) {
@@ -273,7 +285,7 @@ export function CatalogScreen() {
             </div>
             <div className="flex items-center justify-between border-t border-outline-variant/60 p-4 sm:px-6">
               <button onClick={() => { setStartDate(""); setEndDate(""); }} className="text-sm font-semibold text-foreground-muted underline">Reset tanggal</button>
-              <button onClick={() => setDateDialog(false)} className="rounded-full bg-primary px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-secondary">Terapkan tanggal</button>
+              <button onClick={() => { setDateDialog(false); void reloadCatalog(); }} className="rounded-full bg-primary px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-secondary">Terapkan tanggal</button>
             </div>
           </section>
         </div>

@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { SiteFooter } from "@/components/storefront/SiteFooter";
 import { SiteHeader } from "@/components/storefront/SiteHeader";
 import { MaterialIcon } from "@/components/storefront/MaterialIcon";
-import { API_URL } from "@/lib/api";
+import { API_ORIGIN, API_URL } from "@/lib/api";
 
 type AuthResponse = {
   token?: unknown;
@@ -14,13 +14,24 @@ type AuthResponse = {
   errors?: Record<string, string[]>;
 };
 
-export function LoginForm() {
+const googleErrorMessages: Record<string, string> = {
+  google_unconfigured: "Login Google belum dikonfigurasi oleh admin.",
+  google_cancelled: "Login Google dibatalkan.",
+  google_email_unverified: "Akun Google harus memiliki email terverifikasi.",
+  google_failed: "Login Google gagal. Silakan coba lagi.",
+};
+
+export function LoginForm({ googleError }: { googleError?: string }) {
   const router = useRouter();
   const [mode, setMode] = useState<"login" | "register">("login");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState(
+    googleError
+      ? googleErrorMessages[googleError] ?? "Login Google gagal. Silakan coba lagi."
+      : "",
+  );
   const [submitting, setSubmitting] = useState(false);
 
   async function authenticate(event: FormEvent<HTMLFormElement>) {
@@ -161,6 +172,19 @@ export function LoginForm() {
               {!submitting && <MaterialIcon name="arrow_forward" className="text-[18px]" />}
             </button>
           </form>
+
+          <div className="my-5 flex items-center gap-3 text-xs text-muted">
+            <span className="h-px flex-1 bg-outline-variant/60" />
+            <span>atau lanjutkan dengan</span>
+            <span className="h-px flex-1 bg-outline-variant/60" />
+          </div>
+          <a
+            href={`${API_ORIGIN}/auth/google/redirect`}
+            className="inline-flex min-h-12 w-full items-center justify-center gap-3 rounded-full border border-outline-variant/70 bg-surface px-5 py-3 text-sm font-semibold transition-colors hover:bg-surface-low"
+          >
+            <span aria-hidden="true" className="font-display text-lg font-bold text-secondary">G</span>
+            Lanjutkan dengan Google
+          </a>
 
           <p className="mt-5 text-center text-xs leading-5 text-muted">
             Untuk mengelola inventaris dan pesanan, gunakan{" "}
