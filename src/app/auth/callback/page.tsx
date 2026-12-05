@@ -13,7 +13,16 @@ export default function GoogleAuthCallbackPage() {
       return;
     }
 
-    const token = new URLSearchParams(window.location.hash.slice(1)).get("token");
+    const fragment = new URLSearchParams(window.location.hash.slice(1));
+    const challenge = fragment.get("challenge");
+    if (challenge) {
+      sessionStorage.setItem("tendabwi_google_challenge", challenge);
+      window.history.replaceState(null, "", window.location.pathname);
+      router.replace("/auth/google/verify");
+      return;
+    }
+
+    const token = fragment.get("token");
     if (!token) {
       router.replace("/login?google=google_failed");
       return;

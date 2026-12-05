@@ -11,17 +11,27 @@ import { API_ORIGIN, API_URL } from "@/lib/api";
 type AuthResponse = {
   token?: unknown;
   message?: unknown;
+  email?: unknown;
   errors?: Record<string, string[]>;
 };
 
 const googleErrorMessages: Record<string, string> = {
   google_unconfigured: "Login Google belum dikonfigurasi oleh admin.",
   google_cancelled: "Login Google dibatalkan.",
+  google_challenge_expired: "Sesi verifikasi berakhir. Silakan mulai login Google lagi.",
   google_email_unverified: "Akun Google harus memiliki email terverifikasi.",
   google_failed: "Login Google gagal. Silakan coba lagi.",
 };
 
-export function LoginForm({ googleError }: { googleError?: string }) {
+export function LoginForm({
+  googleError,
+  emailVerified = false,
+  verificationError,
+}: {
+  googleError?: string;
+  emailVerified?: boolean;
+  verificationError?: string;
+}) {
   const router = useRouter();
   const [mode, setMode] = useState<"login" | "register">("login");
   const [name, setName] = useState("");
@@ -33,6 +43,9 @@ export function LoginForm({ googleError }: { googleError?: string }) {
       : "",
   );
   const [submitting, setSubmitting] = useState(false);
+  const [verificationSent, setVerificationSent] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [resendMessage, setResendMessage] = useState("");
 
   async function authenticate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -62,6 +75,12 @@ export function LoginForm({ googleError }: { googleError?: string }) {
         );
       }
 
+      if (registering) {
+        setVerificationSent(true);
+        setResendMessage("");
+        return;
+      }
+
       if (typeof result.token !== "string" || !result.token) {
         throw new Error("Respons autentikasi tidak valid. Silakan coba lagi.");
       }
@@ -75,7 +94,44 @@ export function LoginForm({ googleError }: { googleError?: string }) {
     }
   }
 
+  async function resendVerification() {
+    setError("");
+    setResendMessage("");
+    setResending(true);
+
+    try {
+      const response = await fetch(`${API_URL}/email/verification-notification`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      const result: AuthResponse = await response.json();
+
+      if (!response.ok) {
+        const validationMessage = result.errors
+          ? Object.values(result.errors).flat()[0]
+          : undefined;
+        throw new Error(
+          validationMessage ??
+            (typeof result.message === "string" ? result.message : "Email verifikasi gagal dikirim."),
+        );
+      }
+
+      setResendMessage(
+        typeof result.message === "string"
+          ? result.message
+          : "Jika email terdaftar dan belum diverifikasi, tautan verifikasi akan dikirim.",
+      );
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Tidak dapat mengirim email verifikasi.");
+    } finally {
+      setResending(false);
+    }
+  }
+
   const registering = mode === "register";
+  const canResendVerification =
+    !registering && error.toLowerCase().includes("verifikasi") && email.includes("@");
 
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
@@ -97,10 +153,26 @@ export function LoginForm({ googleError }: { googleError?: string }) {
               : "Masuk untuk melanjutkan pemesanan perlengkapan camping."}
           </p>
 
+          {emailVerified && (
+            <p role="status" className="mt-5 rounded-xl bg-surface-low px-4 py-3 text-sm leading-5 text-foreground">
+              Email berhasil diverifikasi. Silakan masuk.
+            </p>
+          )}
+          {verificationError === "invalid" && (
+            <p role="alert" className="mt-5 rounded-xl bg-error/5 px-4 py-3 text-sm leading-5 text-error">
+              Tautan verifikasi tidak valid atau sudah kedaluwarsa. Minta tautan baru.
+            </p>
+          )}
+          {verificationSent && (
+            <p role="status" className="mt-5 rounded-xl bg-surface-low px-4 py-3 text-sm leading-5 text-foreground">
+              Tautan verifikasi telah dikirim ke {email}. Verifikasi email sebelum masuk.
+            </p>
+          )}
+
           <div className="mt-6 grid grid-cols-2 gap-1 rounded-full bg-surface-low p-1">
             <button
               type="button"
-              onClick={() => { setMode("login"); setError(""); }}
+              onClick={() => { setMode("login"); setError(""); setVerificationSent(false); }}
               aria-pressed={!registering}
               className={`min-h-10 rounded-full px-3 text-sm font-semibold transition-colors ${
                 !registering ? "bg-surface text-primary shadow-sm" : "text-foreground-muted"
@@ -110,7 +182,7 @@ export function LoginForm({ googleError }: { googleError?: string }) {
             </button>
             <button
               type="button"
-              onClick={() => { setMode("register"); setError(""); }}
+              onClick={() => { setMode("register"); setError(""); setVerificationSent(false); }}
               aria-pressed={registering}
               className={`min-h-10 rounded-full px-3 text-sm font-semibold transition-colors ${
                 registering ? "bg-surface text-primary shadow-sm" : "text-foreground-muted"
@@ -171,6 +243,21 @@ export function LoginForm({ googleError }: { googleError?: string }) {
               {submitting ? "Memproses..." : registering ? "Buat akun" : "Masuk"}
               {!submitting && <MaterialIcon name="arrow_forward" className="text-[18px]" />}
             </button>
+            {(canResendVerification || verificationSent) && (
+              <button
+                type="button"
+                onClick={resendVerification}
+                disabled={resending}
+                className="mt-3 min-h-10 w-full rounded-full px-4 text-sm font-semibold text-secondary underline underline-offset-2 disabled:cursor-wait disabled:opacity-70"
+              >
+                {resending ? "Mengirim..." : "Kirim ulang email verifikasi"}
+              </button>
+            )}
+            {resendMessage && (
+              <p role="status" className="mt-3 text-center text-xs leading-5 text-foreground-muted">
+                {resendMessage}
+              </p>
+            )}
           </form>
 
           <div className="my-5 flex items-center gap-3 text-xs text-muted">
