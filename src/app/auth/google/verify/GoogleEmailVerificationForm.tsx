@@ -23,9 +23,15 @@ function responseMessage(result: VerificationResponse, fallback: string): string
     ?? (typeof result.message === "string" ? result.message : fallback);
 }
 
-export function GoogleEmailVerificationForm() {
+export function GoogleEmailVerificationForm({
+  challenge: callbackChallenge,
+  redirectTo = "/catalog",
+}: {
+  challenge?: string;
+  redirectTo?: string;
+} = {}) {
   const router = useRouter();
-  const [challenge, setChallenge] = useState("");
+  const [challenge, setChallenge] = useState(callbackChallenge ?? "");
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -33,18 +39,22 @@ export function GoogleEmailVerificationForm() {
   const [resending, setResending] = useState(false);
 
   useEffect(() => {
+    if (callbackChallenge) {
+      sessionStorage.setItem("tendabwi_google_challenge", callbackChallenge);
+      return;
+    }
+
     const timer = window.setTimeout(() => {
       const storedChallenge = sessionStorage.getItem("tendabwi_google_challenge");
       if (!storedChallenge) {
         router.replace("/login?google=google_challenge_expired");
         return;
       }
-
       setChallenge(storedChallenge);
     }, 0);
 
     return () => window.clearTimeout(timer);
-  }, [router]);
+  }, [callbackChallenge, router]);
 
   const ready = Boolean(challenge);
 
@@ -72,7 +82,7 @@ export function GoogleEmailVerificationForm() {
 
       localStorage.setItem("tendabwi_token", result.token);
       sessionStorage.removeItem("tendabwi_google_challenge");
-      router.replace("/catalog");
+      router.replace(redirectTo);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Tidak dapat memverifikasi kode.");
     } finally {
