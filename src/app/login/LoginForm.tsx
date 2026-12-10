@@ -3,15 +3,16 @@
 import { FormEvent, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { SiteFooter } from "@/components/storefront/SiteFooter";
 import { SiteHeader } from "@/components/storefront/SiteHeader";
 import { MaterialIcon } from "@/components/storefront/MaterialIcon";
-import { API_ORIGIN, API_URL } from "@/lib/api";
+import { apiFetch, API_ORIGIN } from "@/lib/api";
 
 type AuthResponse = {
-  token?: unknown;
   message?: unknown;
   email?: unknown;
+  user?: unknown;
   errors?: Record<string, string[]>;
 };
 
@@ -33,6 +34,7 @@ export function LoginForm({
   verificationError?: string;
 }) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [mode, setMode] = useState<"login" | "register">("login");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -54,9 +56,9 @@ export function LoginForm({
 
     try {
       const registering = mode === "register";
-      const response = await fetch(`${API_URL}/${registering ? "register" : "login"}`, {
+      const response = await apiFetch(registering ? "register" : "login", {
         method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(
           registering
             ? { name, email, password, password_confirmation: password }
@@ -81,11 +83,11 @@ export function LoginForm({
         return;
       }
 
-      if (typeof result.token !== "string" || !result.token) {
+      if (!result.user || typeof result.user !== "object") {
         throw new Error("Respons autentikasi tidak valid. Silakan coba lagi.");
       }
 
-      localStorage.setItem("tendabwi_token", result.token);
+      await queryClient.invalidateQueries({ queryKey: ["current-user"] });
       router.push("/catalog");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Tidak dapat terhubung ke layanan masuk.");
@@ -100,9 +102,9 @@ export function LoginForm({
     setResending(true);
 
     try {
-      const response = await fetch(`${API_URL}/email/verification-notification`, {
+      const response = await apiFetch("email/verification-notification", {
         method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email }),
       });
       const result: AuthResponse = await response.json();

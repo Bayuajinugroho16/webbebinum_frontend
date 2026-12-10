@@ -1,9 +1,13 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import { useCallback, useEffect } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { MaterialIcon } from "@/components/storefront/MaterialIcon";
-import { API_ORIGIN, API_URL } from "@/lib/api";
+import { NotificationBell } from "@/components/notifications/NotificationBell";
+import { useQueryClient } from "@tanstack/react-query";
+import { apiFetch, API_ORIGIN } from "@/lib/api";
 
 type Tent = {
   id: number;
@@ -28,15 +32,15 @@ type Booking = {
 };
 
 type AdminAuthResponse = {
-  token?: unknown;
   message?: unknown;
-  user?: { role?: unknown };
+  user?: { id: number; name: string; email: string; role?: unknown };
 };
 
 export default function AdminPage() {
+  const queryClient = useQueryClient();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [token, setToken] = useState("");
+  const [authenticated, setAuthenticated] = useState(false);
   const [tents, setTents] = useState<Tent[]>([]);
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [error, setError] = useState("");
@@ -44,41 +48,10 @@ export default function AdminPage() {
   const [editingTent, setEditingTent] = useState<Tent | null>(null);
   const [adminNote, setAdminNote] = useState("");
 
-  async function login(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setError("");
-    setSubmitting(true);
-    try {
-      const response = await fetch(`${API_URL}/login`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ email, password }),
-      });
-      const data: AdminAuthResponse = await response.json();
-      if (!response.ok) {
-        throw new Error(typeof data.message === "string" ? data.message : "Login gagal");
-      }
-      if (data.user?.role !== "admin") {
-        throw new Error("Akun ini tidak memiliki akses admin.");
-      }
-      if (typeof data.token !== "string" || !data.token) {
-        throw new Error("Respons autentikasi tidak valid. Silakan coba lagi.");
-      }
-
-      await loadData(data.token);
-      setToken(data.token);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Login gagal");
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  async function loadData(accessToken: string) {
-    const headers = { Authorization: `Bearer ${accessToken}`, Accept: "application/json" };
+  const loadData = useCallback(async () => {
     const [tentResponse, bookingResponse] = await Promise.all([
-      fetch(`${API_URL}/tents`, { headers }),
-      fetch(`${API_URL}/admin/bookings`, { headers }),
+      apiFetch("tents", {}, true),
+      apiFetch("admin/bookings", {}, true),
     ]);
     if (!tentResponse.ok || !bookingResponse.ok) {
       if (tentResponse.status === 401 || bookingResponse.status === 401) {
@@ -96,6 +69,57 @@ export default function AdminPage() {
     ]);
     setTents(tentData);
     setBookings(bookingData);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void apiFetch("user").then(async (response) => {
+      if (response.status === 401) return null;
+      const user = await response.json();
+      if (!response.ok) throw new Error(user.message ?? "Sesi admin tidak dapat diperiksa.");
+      return user;
+    }).then(async (user) => {
+      if (!active || !user) return;
+      if (user.role !== "admin") {
+        setError("Akun ini tidak memiliki akses admin.");
+        return;
+      }
+      queryClient.setQueryData(["current-user"], user);
+      setAuthenticated(true);
+      await loadData();
+    }).catch((cause: unknown) => {
+      if (active) setError(cause instanceof Error ? cause.message : "Data dashboard admin tidak dapat dimuat.");
+    });
+
+    return () => { active = false; };
+  }, [loadData, queryClient]);
+
+  async function login(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setSubmitting(true);
+    try {
+      const response = await apiFetch("login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+      const data: AdminAuthResponse = await response.json();
+      if (!response.ok) {
+        throw new Error(typeof data.message === "string" ? data.message : "Login gagal");
+      }
+      if (data.user?.role !== "admin") {
+        throw new Error("Akun ini tidak memiliki akses admin.");
+      }
+
+      queryClient.setQueryData(["current-user"], data.user);
+      await loadData();
+      setAuthenticated(true);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Login gagal");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   async function addTent(event: FormEvent<HTMLFormElement>) {
@@ -111,57 +135,52 @@ export default function AdminPage() {
     const image = form.get("image");
     if (image instanceof File && image.size > 0) payload.set("image", image);
 
-    const response = await fetch(editingTent ? `${API_URL}/admin/tents/${editingTent.id}` : `${API_URL}/admin/tents`, {
+    const response = await apiFetch(editingTent ? `admin/tents/${editingTent.id}` : "admin/tents", {
       method: editingTent ? "PATCH" : "POST",
-      headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+      headers: {},
       body: payload,
-    });
+    }, true);
     if (response.ok) {
       event.currentTarget.reset();
       setEditingTent(null);
       setAdminNote("");
-      await loadData(token);
+      await loadData();
     }
   }
 
   async function deleteTent(id: number) {
-    await fetch(`${API_URL}/admin/tents/${id}`, {
+    await apiFetch(`admin/tents/${id}`, {
       method: "DELETE",
-      headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
-    });
-    await loadData(token);
+    }, true);
+    await loadData();
   }
 
   async function updateBooking(id: number, status: Booking["status"]) {
-    await fetch(`${API_URL}/admin/bookings/${id}/status`, {
+    await apiFetch(`admin/bookings/${id}/status`, {
       method: "PATCH",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        Accept: "application/json",
-        "Content-Type": "application/json",
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status, admin_note: adminNote || null }),
-    });
-    await loadData(token);
+    }, true);
+    await loadData();
   }
 
   async function logout() {
     setError("");
 
     try {
-      const response = await fetch(`${API_URL}/logout`, {
+      const response = await apiFetch("logout", {
         method: "POST",
-        headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
-      });
+      }, true);
       if (!response.ok) throw new Error("Sesi admin tidak dapat diakhiri.");
-      setToken("");
+      queryClient.clear();
+      setAuthenticated(false);
       setPassword("");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Sesi admin tidak dapat diakhiri.");
     }
   }
 
-  if (!token) {
+  if (!authenticated) {
     return (
       <main className="min-h-screen bg-background px-6 py-20 text-foreground">
         <form onSubmit={login} className="mx-auto max-w-md rounded-2xl border border-outline-variant/50 bg-surface p-8 shadow-[var(--shadow-soft)]">
@@ -187,9 +206,15 @@ export default function AdminPage() {
       <header className="border-b border-outline-variant/70 bg-background/90 backdrop-blur-xl">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5">
           <h1 className="flex items-center gap-2 text-xl font-bold"><Image src="/stitch/logo.jpg" alt="" width={32} height={32} className="h-8 w-8 rounded-full object-contain" />Tendaku BWI Admin</h1>
-          <button onClick={() => { void logout(); }} className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold text-secondary transition-colors hover:bg-surface-low">
-            <MaterialIcon name="logout" className="text-[17px]" />Keluar
-          </button>
+          <div className="flex items-center gap-2">
+            <NotificationBell enabled />
+            <Link href="/admin/notifikasi" className="hidden rounded-full px-3 py-2 text-sm font-semibold text-secondary hover:bg-surface-low sm:inline-flex">
+              Notifikasi
+            </Link>
+            <button onClick={() => { void logout(); }} className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold text-secondary transition-colors hover:bg-surface-low">
+              <MaterialIcon name="logout" className="text-[17px]" />Keluar
+            </button>
+          </div>
         </div>
       </header>
 

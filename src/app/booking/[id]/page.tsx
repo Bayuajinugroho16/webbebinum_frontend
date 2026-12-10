@@ -4,7 +4,7 @@ import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useParams } from "next/navigation";
-import { API_URL, formatRupiah } from "@/lib/api";
+import { apiFetch, API_URL, formatRupiah } from "@/lib/api";
 import { removeFromCart } from "@/lib/cart";
 
 type Tent = {
@@ -25,7 +25,7 @@ export default function BookingPage() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [token, setToken] = useState("");
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [error, setError] = useState("");
   const [paying, setPaying] = useState(false);
 
@@ -38,7 +38,6 @@ export default function BookingPage() {
         if (!active) return;
         const search = new URLSearchParams(window.location.search);
         setTent(data);
-        setToken(localStorage.getItem("tendabwi_token") ?? "");
         setStartDate(search.get("start_date") ?? "");
         setEndDate(search.get("end_date") ?? "");
       })
@@ -47,6 +46,21 @@ export default function BookingPage() {
       });
     return () => { active = false; };
   }, [params.id]);
+
+  useEffect(() => {
+    let active = true;
+    void apiFetch("user").then(async (response) => {
+      if (response.status === 401) return false;
+      if (!response.ok) throw new Error("Sesi pengguna tidak dapat diperiksa.");
+      return true;
+    }).then((authenticated) => {
+      if (active) setIsAuthenticated(authenticated);
+    }).catch((cause: unknown) => {
+      if (active) setError(cause instanceof Error ? cause.message : "Sesi pengguna tidak dapat diperiksa.");
+    });
+
+    return () => { active = false; };
+  }, []);
 
   const days = startDate && endDate
     ? Math.max(1, Math.ceil((new Date(endDate).getTime() - new Date(startDate).getTime()) / 86400000))
@@ -61,9 +75,9 @@ export default function BookingPage() {
       ? { name, email, password, password_confirmation: password }
       : { email, password };
 
-    const response = await fetch(`${API_URL}/${register ? "register" : "login"}`, {
+    const response = await apiFetch(register ? "register" : "login", {
       method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
     const data = await response.json();
@@ -71,29 +85,32 @@ export default function BookingPage() {
       setError(data.message ?? "Autentikasi gagal.");
       return;
     }
-    localStorage.setItem("tendabwi_token", data.token);
-    setToken(data.token);
+    if (register) {
+      setError(data.message ?? "Akun dibuat. Verifikasi email Anda sebelum masuk.");
+      return;
+    }
+    if (!data.user) {
+      setError("Respons autentikasi tidak valid. Silakan coba lagi.");
+      return;
+    }
+    setIsAuthenticated(true);
     setStep(3);
   }
 
   async function submitBooking(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!token) {
+    if (!isAuthenticated) {
       setError("Silakan masuk terlebih dahulu.");
       return;
     }
     setError("");
     setPaying(true);
     try {
-      const response = await fetch(`${API_URL}/bookings`, {
+      const response = await apiFetch("bookings", {
         method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          Accept: "application/json",
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ tent_id: Number(params.id), start_date: startDate, end_date: endDate }),
-      });
+      }, true);
       const data = await response.json();
       if (!response.ok) {
         throw new Error(data.message ?? "Checkout QRIS gagal dibuat.");
@@ -129,7 +146,7 @@ export default function BookingPage() {
       <div className="mx-auto grid max-w-5xl gap-8 px-6 py-10 lg:grid-cols-[1fr_340px]">
         <section className="rounded-2xl border border-outline-variant/45 bg-surface p-6 sm:p-8">
           {step === 1 && (
-            <form onSubmit={(event) => { event.preventDefault(); if (startDate && endDate) setStep(token ? 3 : 2); }}>
+            <form onSubmit={(event) => { event.preventDefault(); if (startDate && endDate) setStep(isAuthenticated ? 3 : 2); }}>
               <p className="text-sm font-bold text-secondary">Langkah 1</p>
               <h1 className="mt-2 text-3xl font-bold">Pilih tanggal sewa</h1>
               <div className="mt-7 grid gap-4 sm:grid-cols-2">

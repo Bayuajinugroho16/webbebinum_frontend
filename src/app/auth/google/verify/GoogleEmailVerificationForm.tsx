@@ -3,14 +3,15 @@
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { SiteFooter } from "@/components/storefront/SiteFooter";
 import { SiteHeader } from "@/components/storefront/SiteHeader";
 import { MaterialIcon } from "@/components/storefront/MaterialIcon";
-import { API_URL } from "@/lib/api";
+import { apiFetch } from "@/lib/api";
 
 type VerificationResponse = {
-  token?: unknown;
   message?: unknown;
+  user?: unknown;
   errors?: Record<string, string[]>;
 };
 
@@ -31,6 +32,7 @@ export function GoogleEmailVerificationForm({
   redirectTo?: string;
 } = {}) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [challenge, setChallenge] = useState(callbackChallenge ?? "");
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
@@ -65,9 +67,9 @@ export function GoogleEmailVerificationForm({
     setSubmitting(true);
 
     try {
-      const response = await fetch(`${API_URL}/google/verification/verify`, {
+      const response = await apiFetch("google/verification/verify", {
         method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ challenge, code }),
       });
       const result: VerificationResponse = await response.json();
@@ -76,12 +78,12 @@ export function GoogleEmailVerificationForm({
         throw new Error(responseMessage(result, "Kode verifikasi gagal."));
       }
 
-      if (typeof result.token !== "string" || !result.token) {
+      if (!result.user || typeof result.user !== "object") {
         throw new Error("Respons verifikasi tidak valid. Silakan coba lagi.");
       }
 
-      localStorage.setItem("tendabwi_token", result.token);
       sessionStorage.removeItem("tendabwi_google_challenge");
+      await queryClient.invalidateQueries({ queryKey: ["current-user"] });
       router.replace(redirectTo);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Tidak dapat memverifikasi kode.");
@@ -96,9 +98,9 @@ export function GoogleEmailVerificationForm({
     setResending(true);
 
     try {
-      const response = await fetch(`${API_URL}/google/verification/resend`, {
+      const response = await apiFetch("google/verification/resend", {
         method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ challenge }),
       });
       const result: VerificationResponse = await response.json();

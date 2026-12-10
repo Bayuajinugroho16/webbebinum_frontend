@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { API_ORIGIN, API_URL, formatRupiah } from "@/lib/api";
+import { API_ORIGIN, apiFetch, formatRupiah } from "@/lib/api";
 import { SiteHeader } from "@/components/storefront/SiteHeader";
 import { SiteFooter } from "@/components/storefront/SiteFooter";
 import { MaterialIcon } from "@/components/storefront/MaterialIcon";
@@ -32,24 +32,17 @@ export default function OrdersPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [actionError, setActionError] = useState("");
+  const [highlightedBookingId, setHighlightedBookingId] = useState<string | null>(null);
 
   async function loadOrders() {
-    const token = localStorage.getItem("tendabwi_token");
-    if (!token) {
-      setError("Silakan masuk untuk melihat pesanan Anda.");
-      setLoading(false);
-      return;
-    }
     setLoading(true);
     setError("");
     try {
-      const response = await fetch(`${API_URL}/bookings/my`, {
-        headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
-        cache: "no-store",
-      });
+      const response = await apiFetch("bookings/my", {}, true);
       const data = await response.json();
       if (!response.ok) throw new Error(data.message ?? "Pesanan tidak dapat dimuat.");
       setBookings(Array.isArray(data) ? data : []);
+      setHighlightedBookingId(new URLSearchParams(window.location.search).get("booking_id"));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Pesanan tidak dapat dimuat.");
     } finally {
@@ -62,15 +55,21 @@ export default function OrdersPage() {
     return () => window.clearTimeout(timer);
   }, []);
 
+  useEffect(() => {
+    if (highlightedBookingId) {
+      document.getElementById(`booking-${highlightedBookingId}`)?.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
+    }
+  }, [bookings, highlightedBookingId]);
+
   async function cancelOrder(id: number) {
-    const token = localStorage.getItem("tendabwi_token");
-    if (!token) return;
     setActionError("");
     try {
-      const response = await fetch(`${API_URL}/bookings/${id}/cancel`, {
+      const response = await apiFetch(`bookings/${id}/cancel`, {
         method: "PATCH",
-        headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
-      });
+      }, true);
       const data = await response.json();
       if (!response.ok) throw new Error(data.message ?? "Pesanan tidak dapat dibatalkan.");
       await loadOrders();
@@ -106,7 +105,13 @@ export default function OrdersPage() {
           <div className="mt-7 space-y-4">
             {actionError && <p role="alert" className="rounded-xl bg-error/5 p-3 text-sm text-error">{actionError}</p>}
             {bookings.map((booking) => (
-              <article key={booking.id} className="rounded-2xl border border-outline-variant/50 bg-surface p-5">
+              <article
+                key={booking.id}
+                id={`booking-${booking.id}`}
+                className={`rounded-2xl border border-outline-variant/50 p-5 transition-colors ${
+                  String(booking.id) === highlightedBookingId ? "bg-blush ring-2 ring-primary-container" : "bg-surface"
+                }`}
+              >
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div>
                     <p className="text-xs text-muted">Pesanan #{booking.id}</p>

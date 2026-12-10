@@ -2,14 +2,13 @@
 
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { SiteFooter } from "@/components/storefront/SiteFooter";
 import { SiteHeader } from "@/components/storefront/SiteHeader";
 import { GoogleEmailVerificationForm } from "@/app/auth/google/verify/GoogleEmailVerificationForm";
 
 function CallbackContent() {
   const searchParams = useSearchParams();
-  const router = useRouter();
   const [fragmentChallenge, setFragmentChallenge] = useState<string | null | undefined>();
   const queryChallenge = searchParams.get("challenge")?.trim() ?? "";
   const hasError = searchParams.has("error");
@@ -31,23 +30,11 @@ function CallbackContent() {
         return;
       }
 
-      const token = fragment.get("token");
-      if (token) {
-        localStorage.setItem("tendabwi_token", token);
-        window.history.replaceState(
-          null,
-          "",
-          `${window.location.pathname}${window.location.search}`,
-        );
-        router.replace("/catalog");
-        return;
-      }
-
       setFragmentChallenge(null);
     }, 0);
 
     return () => window.clearTimeout(timer);
-  }, [hasError, router, searchParams]);
+  }, [hasError, searchParams]);
 
   if (hasError) {
     return (

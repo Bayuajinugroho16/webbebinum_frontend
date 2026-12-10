@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
-import { API_URL } from "@/lib/api";
+import { apiFetch } from "@/lib/api";
 import { SiteHeader } from "@/components/storefront/SiteHeader";
 import { SiteFooter } from "@/components/storefront/SiteFooter";
 
@@ -19,13 +19,7 @@ export default function ProfilePage() {
   const [success, setSuccess] = useState("");
 
   useEffect(() => {
-    const token = localStorage.getItem("tendabwi_token");
-    if (!token) {
-      setError("Silakan masuk untuk mengelola profil.");
-      setLoading(false);
-      return;
-    }
-    fetch(`${API_URL}/user`, { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } })
+    apiFetch("user", {}, true)
       .then(async (response) => {
         const data: User = await response.json();
         if (!response.ok) throw new Error("Profil tidak dapat dimuat.");
@@ -38,22 +32,20 @@ export default function ProfilePage() {
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const token = localStorage.getItem("tendabwi_token");
-    if (!token) return;
     setSaving(true);
     setError("");
     setSuccess("");
     try {
-      const response = await fetch(`${API_URL}/user/profile`, {
+      const response = await apiFetch("user/profile", {
         method: "PATCH",
-        headers: { Authorization: `Bearer ${token}`, Accept: "application/json", "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name,
           email,
           password: password || undefined,
           password_confirmation: passwordConfirmation || undefined,
         }),
-      });
+      }, true);
       const data = await response.json();
       if (!response.ok) throw new Error(data.message ?? "Profil gagal diperbarui.");
       setSuccess(data.message ?? "Profil berhasil diperbarui.");

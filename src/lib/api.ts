@@ -7,10 +7,54 @@ if (process.env.NODE_ENV === "production" && !configuredApiUrl) {
 }
 
 export const API_URL = (
-  configuredApiUrl ?? "http://127.0.0.1:8000/api"
+  configuredApiUrl ?? "http://localhost:8000/api"
 ).replace(/\/+$/, "");
 
 export const API_ORIGIN = new URL(API_URL).origin;
+
+export async function apiFetch(
+  endpoint: string,
+  init: RequestInit = {},
+  requiresAuth = false,
+): Promise<Response> {
+  const headers = new Headers(init.headers);
+  headers.set("Accept", "application/json");
+  const method = (init.method ?? "GET").toUpperCase();
+
+  if (!["GET", "HEAD", "OPTIONS"].includes(method)) {
+    const csrfResponse = await fetch(`${API_URL}/csrf-token`, {
+      credentials: "include",
+      headers: { Accept: "application/json" },
+      cache: "no-store",
+    });
+    if (!csrfResponse.ok) {
+      throw new Error("Sesi keamanan tidak dapat disiapkan. Muat ulang halaman dan coba lagi.");
+    }
+
+    const csrfData: { token?: unknown } = await csrfResponse.json();
+    if (typeof csrfData.token !== "string" || !csrfData.token) {
+      throw new Error("Token keamanan tidak valid. Muat ulang halaman dan coba lagi.");
+    }
+    headers.set("X-CSRF-TOKEN", csrfData.token);
+  }
+
+  const response = await fetch(
+    `${API_URL}/${endpoint.replace(/^\/+/, "")}`,
+    {
+      ...init,
+      method,
+      headers,
+      credentials: "include",
+      cache: init.cache ?? "no-store",
+    },
+  );
+
+  if (response.status === 401 && requiresAuth && typeof window !== "undefined") {
+    window.dispatchEvent(new Event("tendabwi:auth-expired"));
+  }
+
+  return response;
+}
 
 export async function getTents(): Promise<Tent[]> {
   const response = await fetch(`${API_URL}/tents`, { cache: "no-store" });

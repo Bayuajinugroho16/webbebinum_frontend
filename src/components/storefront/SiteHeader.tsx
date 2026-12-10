@@ -5,6 +5,7 @@ import Image from "next/image";
 import { useEffect, useState } from "react";
 import { MaterialIcon } from "./MaterialIcon";
 import { getCart } from "@/lib/cart";
+import { NotificationBell } from "@/components/notifications/NotificationBell";
 
 type SiteHeaderProps = {
   active?: "catalog";
@@ -56,6 +57,7 @@ export function SiteHeader({ active }: SiteHeaderProps) {
         </nav>
 
         <div className="flex shrink-0 items-center gap-2">
+          <NotificationBell />
           <Link
             href="/cart"
             aria-label="Keranjang belanja"
