@@ -6,6 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { MaterialIcon } from "@/components/storefront/MaterialIcon";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
+import { useCurrentUser } from "@/hooks/useNotifications";
 import { useQueryClient } from "@tanstack/react-query";
 import { apiFetch, API_ORIGIN } from "@/lib/api";
 
@@ -38,6 +39,7 @@ type AdminAuthResponse = {
 
 export default function AdminPage() {
   const queryClient = useQueryClient();
+  const currentUser = useCurrentUser();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [authenticated, setAuthenticated] = useState(false);
@@ -207,6 +209,11 @@ export default function AdminPage() {
         <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5">
           <h1 className="flex items-center gap-2 text-xl font-bold"><Image src="/stitch/logo.jpg" alt="" width={32} height={32} className="h-8 w-8 rounded-full object-contain" />Tendaku BWI Admin</h1>
           <div className="flex items-center gap-2">
+            {currentUser.data && (
+              <span className="max-w-40 truncate px-2 text-sm font-semibold text-foreground-muted">
+                {currentUser.data.name}
+              </span>
+            )}
             <NotificationBell enabled />
             <Link href="/admin/notifikasi" className="hidden rounded-full px-3 py-2 text-sm font-semibold text-secondary hover:bg-surface-low sm:inline-flex">
               Notifikasi

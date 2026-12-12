@@ -46,6 +46,9 @@ export function LoginForm({
   );
   const [submitting, setSubmitting] = useState(false);
   const [verificationSent, setVerificationSent] = useState(false);
+  const [verificationRequired, setVerificationRequired] = useState(false);
+  const [verificationComplete, setVerificationComplete] = useState(false);
+  const [otp, setOtp] = useState("");
   const [resending, setResending] = useState(false);
   const [resendMessage, setResendMessage] = useState("");
 
@@ -53,9 +56,9 @@ export function LoginForm({
     event.preventDefault();
     setError("");
     setSubmitting(true);
+    const registering = mode === "register";
 
     try {
-      const registering = mode === "register";
       const response = await apiFetch(registering ? "register" : "login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -79,6 +82,9 @@ export function LoginForm({
 
       if (registering) {
         setVerificationSent(true);
+        setVerificationRequired(true);
+        setVerificationComplete(false);
+        setOtp("");
         setResendMessage("");
         return;
       }
@@ -90,7 +96,46 @@ export function LoginForm({
       await queryClient.invalidateQueries({ queryKey: ["current-user"] });
       router.push("/catalog");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Tidak dapat terhubung ke layanan masuk.");
+      const message =
+        cause instanceof Error ? cause.message : "Tidak dapat terhubung ke layanan masuk.";
+      setError(message);
+      if (!registering && message.toLowerCase().includes("verifikasi")) {
+        setVerificationRequired(true);
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function verifyEmail() {
+    setError("");
+    setSubmitting(true);
+
+    try {
+      const response = await apiFetch("verify-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, otp }),
+      });
+      const result: AuthResponse = await response.json();
+
+      if (!response.ok) {
+        const validationMessage = result.errors
+          ? Object.values(result.errors).flat()[0]
+          : undefined;
+        throw new Error(
+          validationMessage ??
+            (typeof result.message === "string" ? result.message : "Verifikasi email gagal."),
+        );
+      }
+
+      setVerificationRequired(false);
+      setVerificationComplete(true);
+      setVerificationSent(false);
+      setOtp("");
+      setResendMessage("");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Tidak dapat memverifikasi email.");
     } finally {
       setSubmitting(false);
     }
@@ -119,10 +164,13 @@ export function LoginForm({
         );
       }
 
+      setVerificationRequired(true);
+      setVerificationComplete(false);
+      setOtp("");
       setResendMessage(
         typeof result.message === "string"
           ? result.message
-          : "Jika email terdaftar dan belum diverifikasi, tautan verifikasi akan dikirim.",
+          : "Jika email terdaftar dan belum diverifikasi, kode OTP akan dikirim.",
       );
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Tidak dapat mengirim email verifikasi.");
@@ -151,11 +199,16 @@ export function LoginForm({
           </h1>
           <p className="mt-2 text-center text-sm leading-6 text-foreground-muted">
             {registering
-              ? "Daftar untuk melanjutkan pemesanan perlengkapan camping."
-              : "Masuk untuk melanjutkan pemesanan perlengkapan camping."}
+              ? "Gunakan email aktif. Akun dapat digunakan setelah email berhasil diverifikasi."
+              : "Masuk hanya dengan akun yang sudah terdaftar dan email terverifikasi."}
           </p>
 
           {emailVerified && (
+            <p role="status" className="mt-5 rounded-xl bg-surface-low px-4 py-3 text-sm leading-5 text-foreground">
+              Email berhasil diverifikasi. Silakan masuk.
+            </p>
+          )}
+          {verificationComplete && (
             <p role="status" className="mt-5 rounded-xl bg-surface-low px-4 py-3 text-sm leading-5 text-foreground">
               Email berhasil diverifikasi. Silakan masuk.
             </p>
@@ -167,14 +220,21 @@ export function LoginForm({
           )}
           {verificationSent && (
             <p role="status" className="mt-5 rounded-xl bg-surface-low px-4 py-3 text-sm leading-5 text-foreground">
-              Tautan verifikasi telah dikirim ke {email}. Verifikasi email sebelum masuk.
+              Kode OTP telah dikirim ke {email}. Verifikasi email sebelum masuk.
             </p>
           )}
 
           <div className="mt-6 grid grid-cols-2 gap-1 rounded-full bg-surface-low p-1">
             <button
               type="button"
-              onClick={() => { setMode("login"); setError(""); setVerificationSent(false); }}
+              onClick={() => {
+                setMode("login");
+                setError("");
+                setVerificationSent(false);
+                setVerificationRequired(false);
+                setVerificationComplete(false);
+                setOtp("");
+              }}
               aria-pressed={!registering}
               className={`min-h-10 rounded-full px-3 text-sm font-semibold transition-colors ${
                 !registering ? "bg-surface text-primary shadow-sm" : "text-foreground-muted"
@@ -184,7 +244,14 @@ export function LoginForm({
             </button>
             <button
               type="button"
-              onClick={() => { setMode("register"); setError(""); setVerificationSent(false); }}
+              onClick={() => {
+                setMode("register");
+                setError("");
+                setVerificationSent(false);
+                setVerificationRequired(false);
+                setVerificationComplete(false);
+                setOtp("");
+              }}
               aria-pressed={registering}
               className={`min-h-10 rounded-full px-3 text-sm font-semibold transition-colors ${
                 registering ? "bg-surface text-primary shadow-sm" : "text-foreground-muted"
@@ -231,6 +298,32 @@ export function LoginForm({
               />
             </label>
 
+            {verificationRequired && (
+              <div className="mt-4">
+                <label className="block text-sm font-semibold" htmlFor="email-otp">
+                  Kode OTP email
+                  <input
+                    id="email-otp"
+                    required
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={6}
+                    value={otp}
+                    onChange={(event) => setOtp(event.target.value.replace(/\D/g, "").slice(0, 6))}
+                    className="mt-2 h-12 w-full rounded-xl bg-surface-low px-4 text-sm font-normal tracking-[.3em] outline-none transition-shadow focus:ring-2 focus:ring-primary-container"
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={verifyEmail}
+                  disabled={submitting || otp.length !== 6}
+                  className="mt-3 min-h-11 w-full rounded-full border border-outline-variant/70 px-4 text-sm font-semibold text-secondary disabled:cursor-wait disabled:opacity-70"
+                >
+                  {submitting ? "Memverifikasi..." : "Verifikasi email"}
+                </button>
+              </div>
+            )}
+
             {error && (
               <p role="alert" className="mt-4 rounded-xl bg-error/5 px-4 py-3 text-sm leading-5 text-error">
                 {error}
@@ -245,14 +338,14 @@ export function LoginForm({
               {submitting ? "Memproses..." : registering ? "Buat akun" : "Masuk"}
               {!submitting && <MaterialIcon name="arrow_forward" className="text-[18px]" />}
             </button>
-            {(canResendVerification || verificationSent) && (
+            {(canResendVerification || verificationSent || verificationRequired) && (
               <button
                 type="button"
                 onClick={resendVerification}
                 disabled={resending}
                 className="mt-3 min-h-10 w-full rounded-full px-4 text-sm font-semibold text-secondary underline underline-offset-2 disabled:cursor-wait disabled:opacity-70"
               >
-                {resending ? "Mengirim..." : "Kirim ulang email verifikasi"}
+                {resending ? "Mengirim..." : "Kirim ulang kode OTP"}
               </button>
             )}
             {resendMessage && (
@@ -272,7 +365,7 @@ export function LoginForm({
             className="inline-flex min-h-12 w-full items-center justify-center gap-3 rounded-full border border-outline-variant/70 bg-surface px-5 py-3 text-sm font-semibold transition-colors hover:bg-surface-low"
           >
             <span aria-hidden="true" className="font-display text-lg font-bold text-secondary">G</span>
-            Lanjutkan dengan Google
+            Daftar / masuk dengan Google
           </a>
 
           <p className="mt-5 text-center text-xs leading-5 text-muted">

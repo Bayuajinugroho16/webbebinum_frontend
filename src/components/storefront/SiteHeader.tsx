@@ -3,22 +3,53 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { MaterialIcon } from "./MaterialIcon";
 import { getCart } from "@/lib/cart";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
+import { useCurrentUser } from "@/hooks/useNotifications";
+import { apiFetch } from "@/lib/api";
 
 type SiteHeaderProps = {
   active?: "catalog";
 };
 
 export function SiteHeader({ active }: SiteHeaderProps) {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const currentUser = useCurrentUser();
   const [cartCount, setCartCount] = useState(0);
+  const [loggingOut, setLoggingOut] = useState(false);
+
   useEffect(() => {
     const refresh = () => setCartCount(getCart().length);
     refresh();
     window.addEventListener("tendabwi-cart-updated", refresh);
     return () => window.removeEventListener("tendabwi-cart-updated", refresh);
   }, []);
+
+  async function logout() {
+    setLoggingOut(true);
+    try {
+      const response = await apiFetch("logout", { method: "POST" }, true);
+      if (!response.ok) {
+        const result: { message?: unknown } = await response.json();
+        throw new Error(
+          typeof result.message === "string" ? result.message : "Tidak dapat keluar dari akun.",
+        );
+      }
+
+      queryClient.clear();
+      router.replace("/");
+      router.refresh();
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : "Tidak dapat keluar dari akun.");
+    } finally {
+      setLoggingOut(false);
+    }
+  }
 
   const navClass = (isActive: boolean) =>
     `rounded-full px-3 py-1 text-sm font-semibold transition-colors ${
@@ -70,19 +101,42 @@ export function SiteHeader({ active }: SiteHeaderProps) {
               </span>
             )}
           </Link>
-          <Link
-            href="/login"
-            className="hidden rounded-full bg-primary px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-secondary sm:inline-flex"
-          >
-            Masuk
-          </Link>
-          <Link
-            href="/login"
-            aria-label="Masuk ke akun pelanggan"
-            className="grid h-9 w-9 place-items-center rounded-full bg-primary text-white transition-colors hover:bg-secondary sm:hidden"
-          >
-            <MaterialIcon name="person" className="text-[19px]" />
-          </Link>
+          {currentUser.data ? (
+            <>
+              <Link
+                href="/profile"
+                className="max-w-32 truncate rounded-full px-3 py-2 text-sm font-semibold text-secondary hover:bg-surface-low"
+                title={currentUser.data.name}
+              >
+                {currentUser.data.name}
+              </Link>
+              <button
+                type="button"
+                onClick={() => void logout()}
+                disabled={loggingOut}
+                className="inline-flex min-h-9 items-center gap-1 rounded-full border border-outline-variant/70 px-3 text-sm font-semibold text-foreground-muted transition-colors hover:bg-surface-low disabled:cursor-wait disabled:opacity-60"
+              >
+                <MaterialIcon name="logout" className="text-[18px]" />
+                <span>{loggingOut ? "Keluar..." : "Keluar"}</span>
+              </button>
+            </>
+          ) : (
+            <>
+              <Link
+                href="/login"
+                className="hidden rounded-full bg-primary px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-secondary sm:inline-flex"
+              >
+                Masuk
+              </Link>
+              <Link
+                href="/login"
+                aria-label="Masuk ke akun pelanggan"
+                className="grid h-9 w-9 place-items-center rounded-full bg-primary text-white transition-colors hover:bg-secondary sm:hidden"
+              >
+                <MaterialIcon name="person" className="text-[19px]" />
+              </Link>
+            </>
+          )}
         </div>
       </div>
     </header>
