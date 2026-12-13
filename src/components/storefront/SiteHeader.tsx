@@ -22,6 +22,7 @@ export function SiteHeader({ active }: SiteHeaderProps) {
   const currentUser = useCurrentUser();
   const [cartCount, setCartCount] = useState(0);
   const [loggingOut, setLoggingOut] = useState(false);
+  const firstName = currentUser.data?.name.trim().split(/\s+/)[0];
 
   useEffect(() => {
     const refresh = () => setCartCount(getCart().length);
@@ -105,10 +106,20 @@ export function SiteHeader({ active }: SiteHeaderProps) {
             <>
               <Link
                 href="/profile"
-                className="max-w-32 truncate rounded-full px-3 py-2 text-sm font-semibold text-secondary hover:bg-surface-low"
+                aria-label={`Profil ${currentUser.data.name}`}
+                className="inline-flex max-w-28 items-center gap-1.5 rounded-full border border-primary-container bg-primary-container/30 px-2.5 py-1.5 text-secondary transition-colors hover:bg-primary-container/50 sm:max-w-52 sm:gap-2 sm:px-3"
                 title={currentUser.data.name}
               >
-                {currentUser.data.name}
+                <MaterialIcon name="account_circle" className="shrink-0 text-[20px] sm:text-[22px]" />
+                <span className="min-w-0 text-left leading-tight">
+                  <span className="hidden text-[10px] font-medium text-foreground-muted sm:block">
+                    Halo,
+                  </span>
+                  <span className="block truncate text-xs font-bold sm:text-sm">
+                    <span className="sm:hidden">{firstName}</span>
+                    <span className="hidden sm:inline">{currentUser.data.name}</span>
+                  </span>
+                </span>
               </Link>
               <button
                 type="button"

@@ -26,6 +26,7 @@ export default function BookingPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [authChecked, setAuthChecked] = useState(false);
   const [error, setError] = useState("");
   const [paying, setPaying] = useState(false);
 
@@ -54,9 +55,15 @@ export default function BookingPage() {
       if (!response.ok) throw new Error("Sesi pengguna tidak dapat diperiksa.");
       return true;
     }).then((authenticated) => {
-      if (active) setIsAuthenticated(authenticated);
+      if (active) {
+        setIsAuthenticated(authenticated);
+        setAuthChecked(true);
+      }
     }).catch((cause: unknown) => {
-      if (active) setError(cause instanceof Error ? cause.message : "Sesi pengguna tidak dapat diperiksa.");
+      if (active) {
+        setError(cause instanceof Error ? cause.message : "Sesi pengguna tidak dapat diperiksa.");
+        setAuthChecked(true);
+      }
     });
 
     return () => { active = false; };
@@ -158,7 +165,9 @@ export default function BookingPage() {
                 </label>
               </div>
               {error && <p role="alert" className="mt-4 rounded-xl bg-error/5 p-3 text-sm text-error">{error}</p>}
-              <button className="mt-7 rounded-full bg-primary px-6 py-3 font-semibold text-white transition-colors hover:bg-secondary">Lanjutkan</button>
+              <button disabled={!authChecked} className="mt-7 rounded-full bg-primary px-6 py-3 font-semibold text-white transition-colors hover:bg-secondary disabled:cursor-wait disabled:opacity-60">
+                {authChecked ? "Lanjutkan" : "Memeriksa sesi..."}
+              </button>
             </form>
           )}
 
